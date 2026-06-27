@@ -1,0 +1,847 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>MoodJokes – AI Joke Generator</title>
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet"/>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    [data-theme="dark"] {
+      --bg: #0d0d14;
+      --surface: #16161f;
+      --card: #1c1c2b;
+      --border: #2a2a3d;
+      --text: #e8e8f0;
+      --muted: #7070a0;
+    }
+    [data-theme="light"] {
+      --bg: #f4f4fb;
+      --surface: #ffffff;
+      --card: #ffffff;
+      --border: #e0e0ee;
+      --text: #16161f;
+      --muted: #8080b0;
+    }
+
+    :root {
+      --radius: 18px;
+      --accent: #FFD166;
+    }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', sans-serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 40px 20px 80px;
+      overflow-x: hidden;
+      transition: background 0.4s, color 0.4s;
+    }
+
+    .blob {
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(130px);
+      opacity: 0.15;
+      pointer-events: none;
+      transition: background 1s ease;
+      z-index: 0;
+    }
+    .blob-1 { width: 520px; height: 520px; top: -120px; left: -120px; background: var(--accent); }
+    .blob-2 { width: 420px; height: 420px; bottom: -100px; right: -100px; background: #A78BFA; }
+
+    /* TOP BAR */
+    .top-bar {
+      width: 100%;
+      max-width: 660px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 36px;
+      z-index: 2;
+      position: relative;
+    }
+    .streak-badge {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--card);
+      border: 1.5px solid var(--border);
+      border-radius: 50px;
+      padding: 8px 16px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--muted);
+      transition: background 0.4s, border-color 0.4s;
+    }
+    .streak-badge .fire { font-size: 18px; }
+    .streak-count { font-family: 'Syne', sans-serif; font-size: 18px; color: var(--accent); transition: color 0.5s; }
+    .top-right { display: flex; gap: 10px; align-items: center; }
+    .theme-toggle {
+      background: var(--card);
+      border: 1.5px solid var(--border);
+      border-radius: 50px;
+      padding: 8px 14px;
+      font-size: 18px;
+      cursor: pointer;
+      transition: background 0.4s, border-color 0.4s;
+      line-height: 1;
+    }
+    .theme-toggle:hover { border-color: var(--accent); }
+    .stats-pill {
+      background: var(--card);
+      border: 1.5px solid var(--border);
+      border-radius: 50px;
+      padding: 8px 16px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      transition: background 0.4s;
+    }
+    .stats-pill span { color: var(--accent); transition: color 0.5s; }
+
+    /* HEADER */
+    header { text-align: center; margin-bottom: 40px; z-index: 1; position: relative; }
+    .eyebrow {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 12px;
+    }
+    h1 { font-family: 'Syne', sans-serif; font-size: clamp(2.2rem, 6vw, 3.6rem); font-weight: 800; line-height: 1.05; }
+    h1 span { color: var(--accent); transition: color 0.5s ease; }
+    .subtitle { margin-top: 12px; color: var(--muted); font-size: 15px; max-width: 400px; margin-inline: auto; line-height: 1.6; }
+
+    .section-label {
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 2.5px;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 14px;
+      text-align: center;
+      z-index: 1;
+      position: relative;
+    }
+
+    /* MOOD GRID */
+    .mood-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 11px;
+      width: 100%;
+      max-width: 560px;
+      z-index: 1;
+      position: relative;
+    }
+    .mood-btn {
+      background: var(--card);
+      border: 2px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 10px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 7px;
+      transition: border-color 0.25s, transform 0.18s, box-shadow 0.25s, background 0.4s;
+      user-select: none;
+    }
+    .mood-btn:hover { transform: translateY(-3px); }
+    .mood-btn.active {
+      border-color: var(--mood-color);
+      box-shadow: 0 0 0 4px color-mix(in srgb, var(--mood-color) 22%, transparent);
+    }
+    .mood-btn .emoji { font-size: 26px; line-height: 1; transition: transform 0.2s; }
+    .mood-btn:hover .emoji { transform: scale(1.2); }
+    .mood-btn .label { font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.8px; transition: color 0.25s; }
+    .mood-btn.active .label { color: var(--mood-color); }
+
+    /* TYPE CHIPS */
+    .type-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 20px;
+      flex-wrap: wrap;
+      justify-content: center;
+      z-index: 1;
+      position: relative;
+      max-width: 560px;
+      width: 100%;
+    }
+    .type-chip {
+      background: var(--card);
+      border: 1.5px solid var(--border);
+      border-radius: 50px;
+      padding: 7px 16px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      color: var(--muted);
+      transition: border-color 0.2s, color 0.2s, background 0.4s;
+      user-select: none;
+    }
+    .type-chip:hover { border-color: var(--accent); color: var(--accent); }
+    .type-chip.active {
+      border-color: var(--accent);
+      color: var(--accent);
+      background: color-mix(in srgb, var(--accent) 12%, transparent);
+    }
+
+    /* GENERATE BTN */
+    .gen-wrap { margin-top: 24px; z-index: 1; position: relative; }
+    #gen-btn {
+      background: var(--accent);
+      color: #0d0d14;
+      border: none;
+      border-radius: 50px;
+      padding: 16px 48px;
+      font-family: 'Syne', sans-serif;
+      font-size: 17px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.15s, box-shadow 0.2s, background 0.5s;
+      box-shadow: 0 8px 32px color-mix(in srgb, var(--accent) 40%, transparent);
+    }
+    #gen-btn:hover { transform: scale(1.04); }
+    #gen-btn:active { transform: scale(0.97); }
+    #gen-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+    /* JOKE AREA */
+    .joke-area { margin-top: 36px; width: 100%; max-width: 640px; z-index: 1; position: relative; }
+
+    .loader { display: none; text-align: center; padding: 48px 0; }
+    .loader.visible { display: block; }
+    .spinner {
+      width: 38px; height: 38px;
+      border: 3px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      margin: 0 auto 14px;
+      transition: border-top-color 0.5s;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .loader p { color: var(--muted); font-size: 14px; }
+
+    /* JOKE CARD */
+    .joke-card {
+      background: var(--card);
+      border: 1.5px solid var(--border);
+      border-radius: 26px;
+      padding: 36px 40px;
+      position: relative;
+      overflow: hidden;
+      display: none;
+      animation: slideUp 0.42s cubic-bezier(.22,1,.36,1) both;
+      transition: background 0.4s, border-color 0.4s;
+    }
+    .joke-card.visible { display: block; }
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(28px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .joke-card::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      height: 3px;
+      background: linear-gradient(90deg, var(--accent), transparent);
+      transition: background 0.5s;
+    }
+    .joke-top-row { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 20px; }
+    .joke-mood-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border-radius: 50px;
+      padding: 4px 14px;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+    }
+    .joke-type-tag { font-size: 11px; font-weight: 600; color: var(--muted); letter-spacing: 1px; text-transform: uppercase; padding-top: 5px; }
+    .joke-text { font-size: clamp(16px, 2.5vw, 20px); line-height: 1.7; color: var(--text); }
+    .joke-punchline {
+      margin-top: 18px;
+      padding-top: 18px;
+      border-top: 1px solid var(--border);
+      font-weight: 600;
+      font-size: clamp(15px, 2.2vw, 18px);
+      line-height: 1.5;
+      transition: color 0.5s;
+      display: none;
+      animation: fadeIn 0.35s ease both;
+    }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+    .reveal-btn {
+      margin-top: 20px;
+      background: transparent;
+      border: 1.5px solid var(--border);
+      border-radius: 50px;
+      color: var(--muted);
+      padding: 9px 22px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: border-color 0.2s, color 0.2s;
+    }
+    .reveal-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+    /* RATING */
+    .rating-row {
+      margin-top: 22px;
+      padding-top: 18px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .rating-label { font-size: 12px; color: var(--muted); font-weight: 500; }
+    .rating-stars { display: flex; gap: 4px; }
+    .star-btn {
+      background: none;
+      border: none;
+      font-size: 22px;
+      cursor: pointer;
+      opacity: 0.3;
+      transition: opacity 0.15s, transform 0.15s;
+      line-height: 1;
+      padding: 0;
+    }
+    .star-btn:hover, .star-btn.lit { opacity: 1; }
+    .star-btn:hover { transform: scale(1.25); }
+    .rating-feedback { font-size: 12px; color: var(--accent); font-weight: 600; display: none; transition: color 0.5s; }
+
+    /* ACTION ROW */
+    .action-row { display: flex; gap: 9px; margin-top: 18px; flex-wrap: wrap; }
+    .action-btn {
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: 50px;
+      color: var(--muted);
+      padding: 8px 18px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: border-color 0.2s, color 0.2s, background 0.4s;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .action-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .action-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    /* SHARE MODAL */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.7);
+      backdrop-filter: blur(6px);
+      z-index: 100;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .modal-overlay.visible { display: flex; }
+    .modal {
+      background: var(--card);
+      border: 1.5px solid var(--border);
+      border-radius: 26px;
+      padding: 32px;
+      width: 100%;
+      max-width: 460px;
+      animation: slideUp 0.35s cubic-bezier(.22,1,.36,1) both;
+    }
+    .modal-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 22px; }
+    .modal-title { font-family: 'Syne', sans-serif; font-size: 18px; font-weight: 700; }
+    .modal-close { background: none; border: none; color: var(--muted); font-size: 22px; cursor: pointer; line-height: 1; padding: 0; }
+    .share-preview { border-radius: 18px; padding: 28px 26px; margin-bottom: 20px; position: relative; overflow: hidden; }
+    .share-preview::before { content: '😂'; position: absolute; right: -10px; top: -10px; font-size: 80px; opacity: 0.1; }
+    .share-brand { font-size: 11px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; margin-bottom: 14px; opacity: 0.7; }
+    .share-setup { font-size: 16px; line-height: 1.6; margin-bottom: 12px; font-weight: 500; }
+    .share-punchline { font-size: 15px; font-weight: 700; line-height: 1.5; opacity: 0.9; }
+    .share-mood-row { margin-top: 16px; font-size: 12px; font-weight: 600; opacity: 0.6; letter-spacing: 1px; text-transform: uppercase; }
+    .share-btns { display: flex; gap: 10px; flex-wrap: wrap; }
+    .share-btn {
+      flex: 1;
+      min-width: 120px;
+      padding: 12px;
+      border-radius: 12px;
+      border: 1.5px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: center;
+      transition: border-color 0.2s, background 0.2s;
+    }
+    .share-btn:hover { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); }
+
+    /* ERROR */
+    .error-msg {
+      display: none;
+      background: color-mix(in srgb, #EF476F 12%, transparent);
+      border: 1.5px solid #EF476F55;
+      border-radius: var(--radius);
+      padding: 18px 24px;
+      color: #EF476F;
+      font-size: 14px;
+      text-align: center;
+      margin-top: 16px;
+    }
+    .error-msg.visible { display: block; }
+
+    /* HISTORY CAROUSEL */
+    .history-section { margin-top: 52px; width: 100%; max-width: 640px; z-index: 1; position: relative; display: none; }
+    .history-section.visible { display: block; }
+    .carousel-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+    .carousel-label { font-size: 11px; font-weight: 600; letter-spacing: 2.5px; text-transform: uppercase; color: var(--muted); }
+    .carousel-nav { display: flex; gap: 8px; }
+    .nav-btn {
+      background: var(--card);
+      border: 1.5px solid var(--border);
+      color: var(--muted);
+      width: 36px; height: 36px;
+      border-radius: 50%;
+      font-size: 18px;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      transition: border-color 0.2s, color 0.2s, background 0.4s;
+    }
+    .nav-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .nav-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+    .carousel-track-wrap { overflow: hidden; border-radius: var(--radius); }
+    .carousel-track { display: flex; gap: 14px; transition: transform 0.4s cubic-bezier(.22,1,.36,1); }
+    .history-chip {
+      flex: 0 0 240px;
+      background: var(--card);
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      cursor: pointer;
+      transition: border-color 0.2s, transform 0.18s, background 0.4s;
+    }
+    .history-chip:hover { transform: translateY(-2px); }
+    .chip-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    .chip-tag { font-size: 11px; font-weight: 600; letter-spacing: 1px; text-transform: uppercase; display: flex; align-items: center; gap: 5px; }
+    .chip-stars { font-size: 11px; opacity: 0.6; }
+    .chip-text { font-size: 13px; color: var(--muted); line-height: 1.55; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+
+    footer { margin-top: 64px; color: var(--muted); font-size: 12px; letter-spacing: 0.5px; z-index: 1; position: relative; text-align: center; line-height: 1.8; }
+
+    @media (max-width: 520px) {
+      .mood-grid { grid-template-columns: repeat(2, 1fr); }
+      .joke-card { padding: 24px 20px; }
+      #gen-btn { padding: 14px 36px; font-size: 15px; }
+      .top-bar { flex-wrap: wrap; gap: 10px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .joke-card, .joke-punchline { animation: none; }
+      .carousel-track { transition: none; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="blob blob-1" id="blob1"></div>
+  <div class="blob blob-2"></div>
+
+  <!-- TOP BAR -->
+  <div class="top-bar">
+    <div class="streak-badge">
+      <span class="fire">🔥</span>
+      <span class="streak-count" id="streakCount">0</span>
+      <span>joke streak</span>
+    </div>
+    <div class="top-right">
+      <div class="stats-pill">Total: <span id="totalCount">0</span></div>
+      <button class="theme-toggle" id="themeToggle" title="Toggle theme">☀️</button>
+    </div>
+  </div>
+
+  <!-- HEADER -->
+  <header>
+    <p class="eyebrow">AI-Powered · Mood-Aware · Secure Backend</p>
+    <h1>Mood<span id="title-accent">Jokes</span></h1>
+    <p class="subtitle">Pick how you feel, choose your joke style — get a perfectly tuned joke instantly.</p>
+  </header>
+
+  <!-- MOOD SELECTION -->
+  <p class="section-label">How are you feeling?</p>
+  <div class="mood-grid" id="moodGrid">
+    <button class="mood-btn" data-mood="happy"   style="--mood-color:#FFD166"><span class="emoji">😄</span><span class="label">Happy</span></button>
+    <button class="mood-btn" data-mood="sad"     style="--mood-color:#74B3CE"><span class="emoji">😢</span><span class="label">Sad</span></button>
+    <button class="mood-btn" data-mood="angry"   style="--mood-color:#EF476F"><span class="emoji">😤</span><span class="label">Angry</span></button>
+    <button class="mood-btn" data-mood="silly"   style="--mood-color:#06D6A0"><span class="emoji">🤪</span><span class="label">Silly</span></button>
+    <button class="mood-btn" data-mood="nervous" style="--mood-color:#A78BFA"><span class="emoji">😰</span><span class="label">Nervous</span></button>
+    <button class="mood-btn" data-mood="bored"   style="--mood-color:#F4A261"><span class="emoji">😑</span><span class="label">Bored</span></button>
+  </div>
+
+  <!-- TYPE SELECTION -->
+  <p class="section-label" style="margin-top:24px;">Joke style</p>
+  <div class="type-row" id="typeRow">
+    <button class="type-chip active" data-type="any">✨ Surprise me</button>
+    <button class="type-chip" data-type="dad">👴 Dad Joke</button>
+    <button class="type-chip" data-type="pun">🥁 Pun</button>
+    <button class="type-chip" data-type="oneliner">⚡ One-Liner</button>
+    <button class="type-chip" data-type="dark">🌑 Dark Humor</button>
+    <button class="type-chip" data-type="tech">💻 Tech Joke</button>
+  </div>
+
+  <!-- GENERATE BTN -->
+  <div class="gen-wrap">
+    <button id="gen-btn" disabled>Pick a mood first</button>
+  </div>
+
+  <!-- JOKE AREA -->
+  <div class="joke-area" id="jokeArea">
+    <div class="loader" id="loader">
+      <div class="spinner"></div>
+      <p id="loaderText">Crafting your joke…</p>
+    </div>
+    <div class="error-msg" id="errorMsg"></div>
+
+    <div class="joke-card" id="jokeCard">
+      <div class="joke-top-row">
+        <div class="joke-mood-tag" id="moodTag"></div>
+        <div class="joke-type-tag" id="typeTag"></div>
+      </div>
+      <p class="joke-text" id="jokeSetup"></p>
+      <button class="reveal-btn" id="revealBtn">👀 Reveal punchline</button>
+      <p class="joke-punchline" id="jokePunchline"></p>
+
+      <div class="rating-row" id="ratingRow" style="display:none">
+        <span class="rating-label">Rate this joke:</span>
+        <div class="rating-stars" id="ratingStars">
+          <button class="star-btn" data-val="1">⭐</button>
+          <button class="star-btn" data-val="2">⭐</button>
+          <button class="star-btn" data-val="3">⭐</button>
+          <button class="star-btn" data-val="4">⭐</button>
+          <button class="star-btn" data-val="5">⭐</button>
+        </div>
+        <span class="rating-feedback" id="ratingFeedback"></span>
+      </div>
+
+      <div class="action-row">
+        <button class="action-btn" id="copyBtn">📋 Copy</button>
+        <button class="action-btn" id="shareBtn">🖼️ Share card</button>
+        <button class="action-btn" id="anotherBtn">🔄 Another</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- HISTORY CAROUSEL -->
+  <div class="history-section" id="historySection">
+    <div class="carousel-header">
+      <span class="carousel-label">Previous jokes</span>
+      <div class="carousel-nav">
+        <button class="nav-btn" id="prevBtn" disabled>‹</button>
+        <button class="nav-btn" id="nextBtn">›</button>
+      </div>
+    </div>
+    <div class="carousel-track-wrap">
+      <div class="carousel-track" id="carouselTrack"></div>
+    </div>
+  </div>
+
+  <!-- SHARE MODAL -->
+  <div class="modal-overlay" id="shareModal">
+    <div class="modal">
+      <div class="modal-header">
+        <span class="modal-title">Share this joke 🚀</span>
+        <button class="modal-close" id="modalClose">✕</button>
+      </div>
+      <div class="share-preview" id="sharePreview">
+        <div class="share-brand">MoodJokes</div>
+        <div class="share-setup" id="shareSetup"></div>
+        <div class="share-punchline" id="sharePunchline"></div>
+        <div class="share-mood-row" id="shareMoodRow"></div>
+      </div>
+      <div class="share-btns">
+        <button class="share-btn" id="copyShareBtn">📋 Copy text</button>
+        <button class="share-btn" id="linkedInBtn">💼 LinkedIn</button>
+        <button class="share-btn" id="twitterBtn">🐦 Twitter/X</button>
+      </div>
+    </div>
+  </div>
+
+  <footer>
+    Built with HTML, CSS, JavaScript + Node.js/Express Backend<br>
+    <span style="opacity:0.5">ApexPlanet Software Pvt Ltd Internship</span>
+  </footer>
+
+  <script>
+    /* ── DATA ── */
+    const MOOD_META = {
+      happy:   { color: '#FFD166', emoji: '😄', label: 'Happy' },
+      sad:     { color: '#74B3CE', emoji: '😢', label: 'Sad' },
+      angry:   { color: '#EF476F', emoji: '😤', label: 'Angry' },
+      silly:   { color: '#06D6A0', emoji: '🤪', label: 'Silly' },
+      nervous: { color: '#A78BFA', emoji: '😰', label: 'Nervous' },
+      bored:   { color: '#F4A261', emoji: '😑', label: 'Bored' },
+    };
+
+    const TYPE_LABELS = {
+      any: '✨ Any', dad: '👴 Dad Joke', pun: '🥁 Pun',
+      oneliner: '⚡ One-Liner', dark: '🌑 Dark', tech: '💻 Tech',
+    };
+
+    const RATING_MSGS = ['😬 Yikes...', '😐 Okay...', '😄 Pretty good!', '😂 Hilarious!', '🤣 LEGENDARY!'];
+    const LOADER_MSGS = [
+      'Consulting the joke oracle…', 'Warming up the punchlines…',
+      'Calculating funniness…', 'Brewing fresh humor…', 'AI is giggling too…'
+    ];
+
+    /* ── STATE ── */
+    let selectedMood  = null;
+    let selectedType  = 'any';
+    let jokeHistory   = [];
+    let carouselIdx   = 0;
+    let streak        = 0;
+    let totalJokes    = 0;
+    let currentRating = 0;
+    let currentJoke   = null;
+    let currentMeta   = null;
+    const CHIP_W      = 254;
+
+    /* ── DOM ── */
+    const genBtn         = document.getElementById('gen-btn');
+    const jokeCard       = document.getElementById('jokeCard');
+    const loader         = document.getElementById('loader');
+    const loaderText     = document.getElementById('loaderText');
+    const errorMsg       = document.getElementById('errorMsg');
+    const moodTag        = document.getElementById('moodTag');
+    const typeTag        = document.getElementById('typeTag');
+    const jokeSetup      = document.getElementById('jokeSetup');
+    const jokePunchline  = document.getElementById('jokePunchline');
+    const revealBtn      = document.getElementById('revealBtn');
+    const ratingRow      = document.getElementById('ratingRow');
+    const ratingFeedback = document.getElementById('ratingFeedback');
+    const copyBtn        = document.getElementById('copyBtn');
+    const shareBtn       = document.getElementById('shareBtn');
+    const anotherBtn     = document.getElementById('anotherBtn');
+    const historySection = document.getElementById('historySection');
+    const carouselTrack  = document.getElementById('carouselTrack');
+    const prevBtn        = document.getElementById('prevBtn');
+    const nextBtn        = document.getElementById('nextBtn');
+    const blob1          = document.getElementById('blob1');
+    const streakCount    = document.getElementById('streakCount');
+    const totalCount     = document.getElementById('totalCount');
+    const shareModal     = document.getElementById('shareModal');
+
+    /* ── THEME ── */
+    document.getElementById('themeToggle').addEventListener('click', () => {
+      const html = document.documentElement;
+      const isDark = html.dataset.theme === 'dark';
+      html.dataset.theme = isDark ? 'light' : 'dark';
+      document.getElementById('themeToggle').textContent = isDark ? '🌙' : '☀️';
+    });
+
+    /* ── MOOD SELECTION ── */
+    document.getElementById('moodGrid').addEventListener('click', e => {
+      const btn = e.target.closest('.mood-btn');
+      if (!btn) return;
+      document.querySelectorAll('.mood-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      selectedMood = btn.dataset.mood;
+      const { color, label } = MOOD_META[selectedMood];
+      document.documentElement.style.setProperty('--accent', color);
+      blob1.style.background = color;
+      genBtn.disabled = false;
+      genBtn.textContent = `Get a ${label.toLowerCase()} joke ✨`;
+    });
+
+    /* ── TYPE SELECTION ── */
+    document.getElementById('typeRow').addEventListener('click', e => {
+      const chip = e.target.closest('.type-chip');
+      if (!chip) return;
+      document.querySelectorAll('.type-chip').forEach(c => c.classList.remove('active'));
+      chip.classList.add('active');
+      selectedType = chip.dataset.type;
+    });
+
+    /* ── GENERATE ── */
+    genBtn.addEventListener('click', generateJoke);
+    anotherBtn.addEventListener('click', generateJoke);
+
+    async function generateJoke() {
+      if (!selectedMood) return;
+      setLoading(true);
+      loaderText.textContent = LOADER_MSGS[Math.floor(Math.random() * LOADER_MSGS.length)];
+      hideError();
+
+      try {
+        // ✅ Calls YOUR backend — API key is never exposed to the browser
+        const res = await fetch('/api/joke', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ mood: selectedMood, type: selectedType })
+        });
+
+        const data = await res.json();
+
+        if (!res.ok) throw new Error(data.error || 'Server error');
+
+        currentJoke = data.joke;
+        currentMeta = MOOD_META[selectedMood];
+        showJoke(data.joke, currentMeta, selectedType);
+        addToHistory(data.joke, currentMeta, selectedType);
+        totalJokes++;
+        totalCount.textContent = totalJokes;
+
+      } catch (err) {
+        showError('⚠️ ' + err.message);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    /* ── SHOW JOKE ── */
+    function showJoke(joke, meta, type) {
+      jokeCard.classList.remove('visible');
+      void jokeCard.offsetWidth;
+
+      moodTag.textContent = `${meta.emoji} ${meta.label}`;
+      moodTag.style.background = `color-mix(in srgb, ${meta.color} 16%, transparent)`;
+      moodTag.style.color = meta.color;
+      typeTag.textContent = TYPE_LABELS[type] || '';
+
+      jokeSetup.textContent = joke.setup;
+      jokePunchline.textContent = joke.punchline;
+      jokePunchline.style.color = meta.color;
+      jokePunchline.style.display = 'none';
+      revealBtn.style.display = 'inline-block';
+
+      currentRating = 0;
+      ratingRow.style.display = 'none';
+      ratingFeedback.style.display = 'none';
+      document.querySelectorAll('.star-btn').forEach(s => s.classList.remove('lit'));
+
+      jokeCard.classList.add('visible');
+    }
+
+    /* ── REVEAL ── */
+    revealBtn.addEventListener('click', () => {
+      jokePunchline.style.display = 'block';
+      revealBtn.style.display = 'none';
+      ratingRow.style.display = 'flex';
+      streak++;
+      streakCount.textContent = streak;
+    });
+
+    /* ── STARS ── */
+    document.getElementById('ratingStars').addEventListener('click', e => {
+      const btn = e.target.closest('.star-btn');
+      if (!btn) return;
+      currentRating = parseInt(btn.dataset.val);
+      document.querySelectorAll('.star-btn').forEach((s, i) => s.classList.toggle('lit', i < currentRating));
+      ratingFeedback.textContent = RATING_MSGS[currentRating - 1];
+      ratingFeedback.style.display = 'inline';
+      if (jokeHistory.length) { jokeHistory[0].rating = currentRating; renderCarousel(); }
+    });
+
+    /* ── COPY ── */
+    copyBtn.addEventListener('click', () => {
+      const text = `${jokeSetup.textContent}\n\n${jokePunchline.textContent}\n\n— MoodJokes AI`;
+      navigator.clipboard.writeText(text).then(() => {
+        copyBtn.textContent = '✅ Copied!';
+        setTimeout(() => { copyBtn.textContent = '📋 Copy'; }, 2000);
+      });
+    });
+
+    /* ── SHARE MODAL ── */
+    shareBtn.addEventListener('click', () => {
+      if (!currentJoke) return;
+      const preview = document.getElementById('sharePreview');
+      preview.style.background = `color-mix(in srgb, ${currentMeta.color} 18%, var(--card))`;
+      preview.style.border = `1.5px solid color-mix(in srgb, ${currentMeta.color} 40%, transparent)`;
+      document.getElementById('shareSetup').textContent = currentJoke.setup;
+      document.getElementById('sharePunchline').textContent = currentJoke.punchline;
+      document.getElementById('shareMoodRow').textContent = `${currentMeta.emoji} ${currentMeta.label} mood`;
+      shareModal.classList.add('visible');
+    });
+
+    document.getElementById('modalClose').addEventListener('click', () => shareModal.classList.remove('visible'));
+    shareModal.addEventListener('click', e => { if (e.target === shareModal) shareModal.classList.remove('visible'); });
+
+    document.getElementById('copyShareBtn').addEventListener('click', () => {
+      const text = `😂 ${currentJoke.setup}\n\n👉 ${currentJoke.punchline}\n\n#MoodJokes #AI #JavaScript`;
+      navigator.clipboard.writeText(text).then(() => {
+        document.getElementById('copyShareBtn').textContent = '✅ Copied!';
+        setTimeout(() => document.getElementById('copyShareBtn').textContent = '📋 Copy text', 2000);
+      });
+    });
+
+    document.getElementById('linkedInBtn').addEventListener('click', () => {
+      const text = encodeURIComponent(`😂 ${currentJoke.setup}\n\n👉 ${currentJoke.punchline}\n\n#JavaScript #AI #WebDev`);
+      window.open(`https://www.linkedin.com/sharing/share-offsite/?url=https://moodjokes.app&summary=${text}`, '_blank');
+    });
+
+    document.getElementById('twitterBtn').addEventListener('click', () => {
+      const text = encodeURIComponent(`😂 ${currentJoke.setup}\n\n👉 ${currentJoke.punchline}\n\n#MoodJokes #AI`);
+      window.open(`https://twitter.com/intent/tweet?text=${text}`, '_blank');
+    });
+
+    /* ── HISTORY ── */
+    function addToHistory(joke, meta, type) {
+      jokeHistory.unshift({ joke, meta, type, rating: 0 });
+      renderCarousel();
+      historySection.classList.add('visible');
+    }
+
+    function renderCarousel() {
+      carouselTrack.innerHTML = '';
+      jokeHistory.forEach(({ joke, meta, type, rating }) => {
+        const chip = document.createElement('div');
+        chip.className = 'history-chip';
+        chip.innerHTML = `
+          <div class="chip-top">
+            <div class="chip-tag" style="color:${meta.color}">${meta.emoji} ${meta.label}</div>
+            <div class="chip-stars">${rating > 0 ? '⭐'.repeat(rating) : ''}</div>
+          </div>
+          <p class="chip-text">${joke.setup}</p>`;
+        chip.addEventListener('click', () => {
+          currentJoke = joke; currentMeta = meta;
+          showJoke(joke, meta, type);
+          const moodKey = Object.keys(MOOD_META).find(k => MOOD_META[k].label === meta.label);
+          document.documentElement.style.setProperty('--accent', meta.color);
+          blob1.style.background = meta.color;
+        });
+        carouselTrack.appendChild(chip);
+      });
+      updateCarouselPos();
+    }
+
+    function updateCarouselPos() {
+      carouselTrack.style.transform = `translateX(-${carouselIdx * CHIP_W}px)`;
+      prevBtn.disabled = carouselIdx === 0;
+      nextBtn.disabled = carouselIdx >= jokeHistory.length - 3;
+    }
+
+    prevBtn.addEventListener('click', () => { if (carouselIdx > 0) { carouselIdx--; updateCarouselPos(); } });
+    nextBtn.addEventListener('click', () => { if (carouselIdx < jokeHistory.length - 3) { carouselIdx++; updateCarouselPos(); } });
+
+    /* ── HELPERS ── */
+    function setLoading(on) {
+      loader.classList.toggle('visible', on);
+      if (on) jokeCard.classList.remove('visible');
+      genBtn.disabled = on || !selectedMood;
+      anotherBtn.disabled = on;
+    }
+    function showError(msg) { errorMsg.textContent = msg; errorMsg.classList.add('visible'); }
+    function hideError()    { errorMsg.classList.remove('visible'); }
+  </script>
+</body>
+</html>
